@@ -1,17 +1,17 @@
 export const profile = {
   name: 'AMBI TATA TANGONG GABRIEL',
-  role: 'Software Developer & UI/UX Designer',
+  role: 'Software Developer & UI Designer',
   eyebrow: 'Available for projects',
   intro: 'I build modern, responsive and scalable digital experiences where clear engineering meets a distinct point of view.',
-  bio: 'I’m a software developer & UI/UX designer passionate about turning ambitious ideas into functional, beautiful and maintainable products. My work moves between frontend systems, backend foundations, thoughtful interface design and the occasional 3D experiment.',
+  bio: 'I’m a software developer & UI designer passionate about turning ambitious ideas into functional, beautiful and maintainable products. My work moves between frontend systems, backend foundations, thoughtful interface design and the occasional 3D experiment.',
   email: 'ta03gabriel@gmail.com',
   location: 'Yaounde - Cameroon',
   github: 'https://github.com/TataGabriel',
-  linkedin: 'https://www.linkedin.com/in/TataGabriel',
+  linkedin: 'https://www.linkedin.com/in/ambi-tata-tangong-gabriel-5a355b2a6',
 };
 
 export const skillGroups = [
-  { label: 'Frontend', items: ['HTML5', 'CSS3', 'JavaScript', 'TypeScript', 'React.js', 'Next.js', 'Tailwind CSS'] },
+  { label: 'Frontend', items: ['HTML5', 'CSS3', 'JavaScript', 'TypeScript','Tailwind CSS'] },
   { label: 'Backend', items: ['Node.js','Python Django', 'REST APIs'] },
   { label: 'Data & 3D', items: ['PostgreSQL', 'Firebase', 'Supabase', 'MySQL'] },
   { label: 'Tools', items: ['Git', 'GitHub', 'VS Code', 'Figma', 'Claude Pro', 'Postman', 'visily'] },
