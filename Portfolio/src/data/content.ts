@@ -18,7 +18,7 @@ export const skillGroups = [
 ];
 
 export const projects = [
-  { id: 1, index: '01', name: 'Nova-finance', type: 'finance', description: 'The NOVA Finance software is one of the contemporary personal finance management applications used to track income, expenses, budgets, and savings.', tags: ['Next.js', 'TypeScript', 'Product design'], accent: 'orange', details: 'Replace this with the project overview, problem, features, challenges, live link and repository once your work is supplied.', image: '/projects/0-root.png' },
+  { id: 1, index: '01', name: 'Nova-finance', type: 'finance', description: 'The NOVA Finance software is one of the contemporary personal finance management applications used to track income, expenses, budgets, and savings.', tags: ['Next.js', 'TypeScript', 'Product design'], accent: 'orange', details: 'Replace this with the project overview, problem, features, challenges, live link and repository once your work is supplied.', image: '/project/Screenshot 2026-12-10 034949.png' },
   { id: 2, index: '02', name: 'Project Placeholder', type: 'Web experience · Concept', description: 'A visual playground for interaction, motion and a more memorable way to introduce a product or brand.', tags: ['React', 'Three.js', 'Motion'], accent: 'cream', details: 'Use this space for the story behind the work: what changed, why it mattered and how you solved the hard parts.' },
   { id: 3, index: '03', name: 'Project Placeholder', type: 'Systems build · Prototype', description: 'A placeholder systems project showing how thoughtful technical foundations create room for better experiences.', tags: ['Node.js', 'APIs', 'PostgreSQL'], accent: 'orange', details: 'Add screenshots, outcomes, technologies, links and a concise build narrative here.' },
 ];
