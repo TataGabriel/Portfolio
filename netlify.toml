@@ -1,0 +1,14 @@
+[build]
+  # The app lives in the Portfolio/ subfolder (Vite + React + TypeScript, npm).
+  base = "Portfolio"
+  command = "npm run build"
+  # Relative to the base directory: Vite writes to Portfolio/dist.
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 requires Node ^20.19 or >=22.12.
+  NODE_VERSION = "22"
+  # @vitejs/plugin-react 4.x hasn't declared Vite 8 as a supported peer yet,
+  # so a strict install fails with ERESOLVE. The committed lockfile was
+  # resolved this way, and the install works with it unchanged.
+  NPM_FLAGS = "--legacy-peer-deps"
