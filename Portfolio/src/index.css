@@ -439,6 +439,44 @@ h2 span,
     font-style: normal
 }
 
+.project-track {
+    position: relative
+}
+
+.project-arrow {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: linear-gradient(145deg, #ffffff0c, #ffffff08);
+    border: 1px solid #ffffff1a;
+    color: #fff1e6;
+    cursor: pointer;
+    box-shadow: 0 8px 22px #0006, inset 0 1px 1px #ffffff60, inset 0 -1px 2px #0004;
+    backdrop-filter: blur(10px);
+    transition: .2s
+}
+
+.project-arrow:hover {
+    border-color: #ff9a76;
+    color: #fff;
+    box-shadow: 0 10px 26px #0008, 0 0 14px #ff6b3566, inset 0 1px 1px #ffffff80
+}
+
+.project-arrow-left {
+    left: -56px
+}
+
+.project-arrow-right {
+    right: -56px
+}
+
 .project-card {
     display: grid;
     grid-template-columns: 1.15fr .85fr;
@@ -977,6 +1015,12 @@ footer {
     }
     .carousel-controls {
         align-self: flex-start
+    }
+    .project-arrow-left {
+        left: -14px
+    }
+    .project-arrow-right {
+        right: -14px
     }
     .service-grid {
         grid-template-columns: 1fr
