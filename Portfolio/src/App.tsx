@@ -4,14 +4,9 @@ import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, Code2, Down
 import { profile, principles, projects, services, skillGroups } from './data/content';
 
 const SignalCore = lazy(() => import('./components/SignalCore').then((module) => ({ default: module.SignalCore })));
+const ProjectPlanet = lazy(() => import('./components/ProjectPlanet').then((module) => ({ default: module.ProjectPlanet })));
 
 const iconMap = { code: Code2, sparkles: Sparkles, pen: PenLine, kanban: Kanban };
-const projectVariants = {
-  enter: (direction: number) => ({ opacity: 0, x: direction > 0 ? 35 : -35 }),
-  center: { opacity: 1, x: 0 },
-  exit: (direction: number) => ({ opacity: 0, x: direction > 0 ? -35 : 35 }),
-};
-
 function Reveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <motion.div className={className} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ duration: .65, ease: [.22, 1, .36, 1] }}>{children}</motion.div>;
 }
@@ -19,9 +14,8 @@ function Reveal({ children, className = '' }: { children: React.ReactNode; class
 export function App() {
   const [active, setActive] = useState('home');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [projectIndex, setProjectIndex] = useState(0);
-  const [projectDirection, setProjectDirection] = useState(1);
   const [selectedProject, setSelectedProject] = useState<typeof projects[number] | null>(null);
+  const [planetPaused, setPlanetPaused] = useState(false);
   const [formState, setFormState] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [form, setForm] = useState({ name: '', email: '', message: '' });
 
@@ -31,18 +25,6 @@ export function App() {
     return () => observer.disconnect();
   }, []);
   const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); setMenuOpen(false); };
-  const previousProject = () => {
-    setProjectDirection(-1);
-    setProjectIndex((current) => (current + projects.length - 1) % projects.length);
-  };
-  const nextProject = () => {
-    setProjectDirection(1);
-    setProjectIndex((current) => (current + 1) % projects.length);
-  };
-  const selectProject = (index: number) => {
-    setProjectDirection(index >= projectIndex ? 1 : -1);
-    setProjectIndex(index);
-  };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setFormState('sending');
     if (!form.name.trim() || !/^\S+@\S+\.\S+$/.test(form.email) || !form.message.trim()) { setFormState('error'); return; }
@@ -56,7 +38,10 @@ export function App() {
 
       <section id="about" className="about section-pad"><Reveal className="section-heading"><span className="section-kicker">/ 01 — About</span><h2>Engineering with<br /><span>a point of view.</span></h2></Reveal><div className="about-grid"><Reveal><p className="lead-copy">{profile.bio}</p><a className="text-link" href="/Portfolio/public/Ambi_Tata_Gabriel_Tangong_CV.pdf" download="Ambi_Tata_Gabriel_Tangong_CV.pdf">Download my CV <Download size={15} /></a></Reveal><Reveal className="skills-panel"><div className="panel-label">Capabilities / stack</div>{skillGroups.map((group) => <div className="skill-group" key={group.label}><span>{group.label}</span><div>{group.items.map((item) => <span className="skill-pill" key={item}>{item}</span>)}</div></div>)}</Reveal></div></section>
 
-      <section id="projects" className="projects section-pad"><Reveal className="section-heading row-heading"><div><span className="section-kicker">/ 02 — Selected work</span><h2>Ideas, made<br /><span>concrete.</span></h2></div><div className="carousel-controls"><span>0{projectIndex + 1} <i>/</i> 0{projects.length}</span></div></Reveal><div className="project-track"><AnimatePresence mode="wait" custom={projectDirection}><motion.article key={projectIndex} className={`project-card ${projects[projectIndex].accent}`} variants={projectVariants} custom={projectDirection} initial="enter" animate="center" exit="exit" transition={{ duration: .4 }}><div className="project-art">{(projects[projectIndex] as { image?: string }).image ? <img className="project-image" src={(projects[projectIndex] as { image: string }).image} alt={`${projects[projectIndex].name} preview`} /> : <><div className="art-grid" /><span className="art-index">{projects[projectIndex].index} / CASE STUDY</span><div className="art-signal"><span /> <span /> <span /></div><span className="placeholder-stamp">PLACEHOLDER<br />PROJECT</span></>}</div><div className="project-info"><div><span className="project-type">{projects[projectIndex].type}</span><h3>{projects[projectIndex].name}</h3><p>{projects[projectIndex].description}</p><div className="tag-row">{projects[projectIndex].tags.map((tag) => <span key={tag}>{tag}</span>)}</div></div><button className="round-button" aria-label="See project details" onClick={() => setSelectedProject(projects[projectIndex])}><ArrowUpRight /></button></div></motion.article></AnimatePresence>{projectIndex > 0 && <button className="project-arrow project-arrow-left" aria-label="Previous project" onClick={previousProject}><ArrowLeft /></button>}{projectIndex < projects.length - 1 && <button className="project-arrow project-arrow-right" aria-label="Next project" onClick={nextProject}><ArrowRight /></button>}</div><div className="pagination">{projects.map((_, index) => <button key={index} className={index === projectIndex ? 'current' : ''} aria-label={`Go to project ${index + 1}`} onClick={() => selectProject(index)} />)}</div></section>
+      <section id="projects" className="projects universe-section section-pad">
+        <Reveal className="universe-heading"><span className="section-kicker">EXPLORE MY UNIVERSE</span><h2>My Projects,<br /><span>One Universe.</span></h2><p>Discover the digital experiences I've designed and developed.</p></Reveal>
+        <Suspense fallback={<div className="planet-stage planet-loading">Loading project universe…</div>}><ProjectPlanet projects={projects} paused={planetPaused} onSelect={(project) => { setPlanetPaused(true); setSelectedProject(project); }} /></Suspense>
+      </section>
 
       <section id="services" className="services section-pad"><Reveal className="section-heading"><span className="section-kicker">/ 03 — What I do</span><h2>From first thought<br /><span>to final pixel.</span></h2></Reveal><div className="service-grid">{services.map((service) => { const Icon = iconMap[service.icon as keyof typeof iconMap]; return <Reveal className="service-card" key={service.number}><div className="service-top"><span>{service.number}</span><Icon size={24} strokeWidth={1.5} /></div><h3>{service.title}</h3><p>{service.description}</p><button onClick={() => go('contact')}>Discuss a project <ArrowUpRight size={15} /></button></Reveal>; })}</div></section>
 
@@ -66,6 +51,6 @@ export function App() {
     </main>
 
     <footer><div className="footer-top"><a className="brand" href="#home"><span className="brand-mark">SG<span /></span><span>{profile.name}</span></a><p>Good software should feel inevitable.</p><button className="back-top" onClick={() => go('home')}>Back to top <ArrowUpRight size={15} /></button></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {profile.name}. Placeholder identity — customise me.</span><span>Designed & built with intent.</span></div></footer>
-    <AnimatePresence>{selectedProject && <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedProject(null)}><motion.div className="project-modal" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setSelectedProject(null)}><X /></button><span className="section-kicker">{selectedProject.index} / project details</span><h2>{selectedProject.name}</h2><p>{selectedProject.details}</p><div className="tag-row">{selectedProject.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><p className="modal-note">Replace this placeholder with screenshots, outcomes, challenges, live URL and repository link.</p></motion.div></motion.div>}</AnimatePresence>
+    <AnimatePresence>{selectedProject && <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setSelectedProject(null); setPlanetPaused(false); }}><motion.div className="project-modal" initial={{ y: 24, opacity: 0, scale: .96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 24, opacity: 0, scale: .96 }} transition={{ duration: .38, ease: [.22, 1, .36, 1] }} onClick={(e) => e.stopPropagation()}><button className="modal-close" aria-label="Close project details" onClick={() => { setSelectedProject(null); setPlanetPaused(false); }}><X /></button><span className="section-kicker">{selectedProject.index} / project details</span>{selectedProject.image && <img className="modal-project-image" src={selectedProject.image} alt={`${selectedProject.name} preview`} loading="lazy" />}<h2>{selectedProject.name}</h2><p>{selectedProject.details}</p><div className="tag-row">{selectedProject.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><div className="modal-actions">{selectedProject.github && <a href={selectedProject.github} target="_blank" rel="noreferrer"><Github size={16} /> GitHub repository</a>}{selectedProject.live && <a href={selectedProject.live} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Live demo</a>}</div></motion.div></motion.div>}</AnimatePresence>
   </div>;
 }
