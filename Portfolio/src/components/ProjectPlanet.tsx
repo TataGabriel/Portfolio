@@ -1,316 +1,372 @@
-import { Html, Sparkles } from '@react-three/drei';
-import { Canvas, ThreeEvent, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { projects as projectData } from '../data/content';
 
 type Project = (typeof projectData)[number];
+type ProjectPlanetProps = { projects: Project[]; paused: boolean; onSelect: (project: Project) => void };
 
-type ProjectPlanetProps = {
-  projects: Project[];
-  paused: boolean;
-  onSelect: (project: Project) => void;
-};
+const DEG = Math.PI / 180;
 
-const cardPositions = [
-  { theta: 0.0, phi: 1.42 },
-  { theta: 1.18, phi: 1.58 },
-  { theta: 2.38, phi: 1.32 },
-  { theta: 3.58, phi: 1.58 },
-  { theta: 4.78, phi: 1.38 },
-];
-
-function sphericalPosition(radius: number, theta: number, phi: number) {
-  return new THREE.Vector3(
-    radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta),
-  );
+function projectPosition(index: number, count: number) {
+  const lon = -40 + (360 * index) / count;
+  const lat = index % 2 === 0 ? 24 : -18;
+  return { lat, lon };
 }
 
-function makePlanetTexture() {
+function curvedPatch(lat: number, lon: number, width: number, height: number) {
+  const a = lat * DEG;
+  const o = lon * DEG;
+  const center = new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o));
+  const east = new THREE.Vector3(Math.cos(o), 0, -Math.sin(o));
+  const north = center.clone().cross(east);
+  const geometry = new THREE.PlaneGeometry(1, 1, 48, 32);
+  const position = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  const point = new THREE.Vector3();
+
+  for (let i = 0; i < position.count; i++) {
+    const u = (uv.getX(i) - 0.5) * width;
+    const v = (uv.getY(i) - 0.5) * height;
+    point.copy(center).multiplyScalar(Math.cos(v) * Math.cos(u))
+      .addScaledVector(east, Math.cos(v) * Math.sin(u))
+      .addScaledVector(north, Math.sin(v))
+      .multiplyScalar(1.008);
+    position.setXYZ(i, point.x, point.y, point.z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makePanelTexture(project: Project, anisotropy: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 800;
+  canvas.height = 512;
   const context = canvas.getContext('2d');
   if (!context) return null;
 
   const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-  gradient.addColorStop(0, '#242424');
-  gradient.addColorStop(0.45, '#171717');
-  gradient.addColorStop(1, '#303030');
+  gradient.addColorStop(0, '#202020');
+  gradient.addColorStop(1, '#10151d');
   context.fillStyle = gradient;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillRect(0, 0, canvas.width, 300);
 
-  for (let i = 0; i < 2600; i++) {
-    const shade = 35 + Math.floor(Math.random() * 48);
-    context.fillStyle = `rgba(${shade},${shade},${shade},${0.12 + Math.random() * 0.22})`;
-    context.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 1 + Math.random() * 2, 1 + Math.random() * 2);
-  }
+  context.fillStyle = '#020d24e6';
+  context.fillRect(0, 300, 800, 212);
+  context.fillStyle = '#fff';
+  context.font = '700 58px Sora, sans-serif';
+  context.fillText(project.name, 36, 375, 728);
+  context.fillStyle = '#a9dcff';
+  context.font = '300 30px Sora, sans-serif';
 
-  context.strokeStyle = 'rgba(255,107,53,.09)';
-  context.lineWidth = 1;
-  for (let i = 0; i < 18; i++) {
-    const y = (i / 18) * canvas.height;
-    context.beginPath();
-    context.moveTo(0, y);
-    context.bezierCurveTo(130, y - 18, 320, y + 18, 512, y - 4);
-    context.stroke();
+  let line = '';
+  let y = 426;
+  for (const word of project.description.split(' ')) {
+    if (line && context.measureText(`${line}${word}`).width > 720) {
+      context.fillText(line, 36, y);
+      line = '';
+      y += 40;
+    }
+    line += `${word} `;
   }
+  context.fillText(line.trim(), 36, y);
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 1);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = anisotropy;
+
+  if (project.image) {
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.max(800 / image.width, 300 / image.height);
+      const width = image.width * scale;
+      const height = image.height * scale;
+      context.drawImage(image, (800 - width) / 2, (300 - height) / 2, width, height);
+      context.fillStyle = '#020d24e6';
+      context.fillRect(0, 300, 800, 212);
+      context.fillStyle = '#fff';
+      context.font = '700 58px Sora, sans-serif';
+      context.fillText(project.name, 36, 375, 728);
+      context.fillStyle = '#a9dcff';
+      context.font = '300 30px Sora, sans-serif';
+      context.fillText(project.description, 36, 426, 728);
+      texture.needsUpdate = true;
+    };
+    image.src = project.image;
+  }
+
   return texture;
 }
 
-function makeCardTexture(project: Project) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 360;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
+const vertexShader = `
+varying vec2 vUv;
+varying vec3 n;
+varying vec3 v;
+void main() {
+  vUv = uv;
+  vec4 p = modelMatrix * vec4(position, 1.0);
+  n = normalize(mat3(modelMatrix) * normal);
+  v = normalize(cameraPosition - p.xyz);
+  gl_Position = projectionMatrix * viewMatrix * p;
+}`;
 
-  context.fillStyle = '#171717';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  context.strokeStyle = 'rgba(255,107,53,.42)';
-  context.lineWidth = 5;
-  context.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
-
-  context.fillStyle = 'rgba(255,241,230,.035)';
-  for (let x = 0; x < canvas.width; x += 32) context.fillRect(x, 0, 1, canvas.height);
-  for (let y = 0; y < canvas.height; y += 32) context.fillRect(0, y, canvas.width, 1);
-
-  const image = new Image();
-  image.loading = 'lazy';
-  image.onload = () => {
-    const coverWidth = canvas.width;
-    const coverHeight = 250;
-    const scale = Math.max(coverWidth / image.width, coverHeight / image.height);
-    const width = image.width * scale;
-    const height = image.height * scale;
-    context.drawImage(image, (coverWidth - width) / 2, 0, width, height);
-    context.fillStyle = 'rgba(23,23,23,.86)';
-    context.fillRect(0, 250, canvas.width, 110);
-    context.fillStyle = '#FFF1E6';
-    context.font = '700 34px Arial';
-    context.fillText(project.name, 24, 292, 430);
-    context.fillStyle = '#FF6B35';
-    context.font = '700 18px monospace';
-    context.fillText(project.tags.slice(0, 2).join('  /  ').toUpperCase(), 24, 334);
-    texture.needsUpdate = true;
-  };
-  if (project.image) image.src = project.image;
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return { canvas, texture };
+function earthMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: `
+varying vec3 n;
+varying vec3 v;
+void main() {
+  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  gl_FragColor = vec4(vec3(40.0 / 255.0, 44.0 / 255.0, 54.0 / 255.0) + vec3(255.0 / 255.0, 107.0 / 255.0, 53.0 / 255.0) * rim * 0.95, 1.0);
+}`,
+  });
 }
 
-function ProjectCard({
-  project,
-  position,
-  index,
-  onSelect,
-}: {
-  project: Project;
-  position: { theta: number; phi: number };
-  index: number;
-  onSelect: (project: Project) => void;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const surfaceRef = useRef<THREE.Mesh>(null);
-  const [hovered, setHovered] = useState(false);
-  const cardTexture = useMemo(() => makeCardTexture(project), [project]);
-  const positionVector = useMemo(() => sphericalPosition(3.05, position.theta, position.phi), [position]);
+function atmosphereMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: `
+varying vec3 n;
+varying vec3 v;
+void main() {
+  float f = pow(clamp(-dot(n, v) * 1.9, 0.0, 1.0), 2.5);
+  gl_FragColor = vec4(1.0, 107.0 / 255.0, 53.0 / 255.0, f * 0.8);
+}`,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+function panelMaterial(texture: THREE.Texture) {
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: `
+uniform sampler2D map;
+uniform float hover;
+uniform float time;
+varying vec2 vUv;
+varying vec3 n;
+varying vec3 v;
+void main() {
+  vec2 s = vec2(1.5625, 1.0);
+  vec2 q = abs(vUv - 0.5) * s - (s * 0.5 - 0.05);
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.05;
+  if (d > 0.0) discard;
+  float facing = max(dot(n, v), 0.0);
+  vec3 col = texture2D(map, vUv).rgb * (0.72 + 0.28 * facing + 0.15 * hover);
+  float border = smoothstep(-0.016, -0.004, d);
+  float glow = exp(d * 35.0);
+  col += vec3(0.15, 0.85, 1.0) * (border + glow * (0.25 + 0.6 * hover));
+  col += vec3(0.1, 0.5, 0.7) * hover * smoothstep(0.06, 0.0, abs(vUv.x + vUv.y * 0.4 - fract(time * 0.5) * 2.0 + 0.3));
+  gl_FragColor = vec4(col, 0.94);
+}`,
+    uniforms: {
+      map: { value: texture },
+      hover: { value: 0 },
+      time: { value: 0 },
+    },
+    transparent: true,
+  });
+}
+
+function ProjectGlobeScene({ projects, paused, onSelect }: ProjectPlanetProps) {
+  const { gl, camera, size } = useThree();
+  const globeRef = useRef<THREE.Group>(null);
+  const worldRef = useRef<THREE.Group>(null);
+  const panelsRef = useRef<THREE.Mesh[]>([]);
+  const hoverRef = useRef<THREE.Mesh | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const velocityRef = useRef(0);
+  const pinchRef = useRef(0);
+  const movedRef = useRef(0);
+  const yawRef = useRef(40 * DEG);
+  const pitchRef = useRef(0.12);
+  const zoomRef = useRef(1);
+  const fitRef = useRef(3.55);
+  const selectedRef = useRef(-1);
+  const lastTouchRef = useRef(-10000);
+  const panels = useMemo(() => {
+    const anisotropy = gl.capabilities.getMaxAnisotropy();
+    return projects.map((project, index) => {
+      const { lat, lon } = projectPosition(index, projects.length);
+      const texture = makePanelTexture(project, anisotropy)!;
+      return { id: project.id, texture, geometry: curvedPatch(lat, lon, 0.74, 0.48), material: panelMaterial(texture) };
+    });
+  }, [gl, projects]);
+
+  useEffect(() => () => {
+    panels.forEach(({ texture, geometry, material }) => { texture.dispose(); geometry.dispose(); material.dispose(); });
+  }, [panels]);
 
   useEffect(() => {
-    if (groupRef.current) {
-      const normal = positionVector.clone().normalize();
-      groupRef.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-    }
-  }, [positionVector]);
+    selectedRef.current = paused ? selectedRef.current : -1;
+  }, [paused]);
 
-  useFrame((state) => {
-    const group = groupRef.current;
-    if (!group) return;
-    const worldNormal = new THREE.Vector3(0, 0, 1).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion())).normalize();
-    const facing = THREE.MathUtils.clamp((worldNormal.z + 0.18) / 1.18, 0.28, 1);
-    const targetScale = (hovered ? 1.1 : 1) * THREE.MathUtils.lerp(0.74, 1, facing);
-    group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.09);
-    group.visible = worldNormal.z > -0.48;
-    if (surfaceRef.current) {
-      const material = surfaceRef.current.material as THREE.MeshBasicMaterial;
-      material.opacity = THREE.MathUtils.lerp(0.38, 1, facing);
-    }
-  });
+  useEffect(() => {
+    fitRef.current = Math.max(3.55, 1.2 / (Math.tan(20 * DEG) * (size.width / size.height)));
+  }, [size]);
 
-  const handleClick = (event: ThreeEvent<MouseEvent>) => {
-    event.stopPropagation();
-    gsap.fromTo(event.object.scale, { x: 0.86, y: 0.86 }, { x: 1, y: 1, duration: 0.42, ease: 'back.out(2)' });
-    onSelect(project);
+  const selectProject = (index: number) => {
+    const next = (index + projects.length) % projects.length;
+    selectedRef.current = next;
+    const position = projectPosition(next, projects.length);
+    const target = -position.lon * DEG;
+    const delta = Math.atan2(Math.sin(target - yawRef.current), Math.cos(target - yawRef.current));
+    gsap.killTweensOf(yawRef);
+    velocityRef.current = 0;
+    gsap.to(yawRef, { current: yawRef.current + delta, duration: 1.3, ease: 'power3.inOut' });
+    gsap.to(pitchRef, { current: position.lat * DEG, duration: 1.3, ease: 'power3.inOut' });
+    onSelect(projects[next]);
   };
 
-  return (
-    <group ref={groupRef} position={positionVector}>
-      <mesh
-        ref={surfaceRef}
-        onClick={handleClick}
-        onPointerEnter={(event) => { event.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer'; }}
-        onPointerLeave={() => { setHovered(false); document.body.style.cursor = 'grab'; }}
-      >
-        <planeGeometry args={[2.12, 1.19]} />
-        {cardTexture ? (
-          <meshBasicMaterial map={cardTexture.texture} transparent opacity={1} side={THREE.DoubleSide} toneMapped={false} />
-        ) : (
-          <meshBasicMaterial color="#262626" />
-        )}
-      </mesh>
-      <mesh position={[0, 0, -0.025]} scale={hovered ? 1.06 : 1}>
-        <planeGeometry args={[2.2, 1.27]} />
-        <meshBasicMaterial color="#FF6B35" transparent opacity={hovered ? 0.9 : 0.48} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0, -0.05]}>
-        <planeGeometry args={[2.28, 1.35]} />
-        <meshBasicMaterial color="#171717" transparent opacity={0.92} side={THREE.DoubleSide} />
-      </mesh>
-      <Html
-        transform
-        distanceFactor={5}
-        position={[0, -0.82, 0.05]}
-        style={{ pointerEvents: 'none', transition: 'opacity .25s' }}
-      >
-        <span className="planet-card-index">DESTINATION 0{index + 1}</span>
-      </Html>
-    </group>
-  );
-}
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
 
-function PlanetScene({ projects, paused, onSelect }: ProjectPlanetProps) {
-  const planetRef = useRef<THREE.Group>(null);
-  const draggingRef = useRef(false);
-  const previousPointer = useRef({ x: 0, y: 0 });
-  const planetTexture = useMemo(() => makePlanetTexture(), []);
-  const tiltRef = useRef(0.12);
+    const pick = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const earth = globeRef.current?.children.find((child) => child.userData.earth) as THREE.Mesh | undefined;
+      const hit = raycaster.intersectObjects([earth, ...panelsRef.current].filter(Boolean) as THREE.Object3D[], false)[0];
+      return hit && hit.object !== earth ? hit.object as THREE.Mesh : null;
+    };
+
+    const setHover = (mesh: THREE.Mesh | null) => {
+      if (mesh === hoverRef.current) return;
+      const old = hoverRef.current;
+      if (old) gsap.to((old.material as THREE.ShaderMaterial).uniforms.hover, { value: 0, duration: 0.35 });
+      if (mesh) gsap.to((mesh.material as THREE.ShaderMaterial).uniforms.hover, { value: 1, duration: 0.35 });
+      hoverRef.current = mesh;
+      canvas.style.cursor = mesh ? 'pointer' : 'grab';
+    };
+
+    const onDown = (event: PointerEvent) => {
+      canvas.setPointerCapture(event.pointerId);
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointersRef.current.size === 1) movedRef.current = 0;
+      gsap.killTweensOf(yawRef);
+      gsap.killTweensOf(pitchRef);
+      velocityRef.current = 0;
+    };
+    const onMove = (event: PointerEvent) => {
+      const last = pointersRef.current.get(event.pointerId);
+      if (!last) {
+        if (event.pointerType === 'mouse') setHover(pick(event));
+        return;
+      }
+      const dx = event.clientX - last.x;
+      const dy = event.clientY - last.y;
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointersRef.current.size > 1) {
+        const values = [...pointersRef.current.values()];
+        const distance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
+        if (pinchRef.current) zoomRef.current = THREE.MathUtils.clamp(zoomRef.current * pinchRef.current / distance, 0.6, 1.6);
+        pinchRef.current = distance;
+        return;
+      }
+      movedRef.current += Math.abs(dx) + Math.abs(dy);
+      const k = 0.005 * zoomRef.current;
+      yawRef.current += dx * k;
+      velocityRef.current = dx * k;
+      pitchRef.current = THREE.MathUtils.clamp(pitchRef.current + dy * k, -1.2, 1.2);
+    };
+    const onUp = (event: PointerEvent) => {
+      pointersRef.current.delete(event.pointerId);
+      pinchRef.current = 0;
+      lastTouchRef.current = performance.now();
+      if (event.type === 'pointerup' && movedRef.current < 8) {
+        const mesh = pick(event);
+        if (mesh) selectProject(mesh.userData.index);
+      }
+    };
+    const onLeave = () => setHover(null);
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('pointerleave', onLeave);
+    return () => {
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('pointerleave', onLeave);
+    };
+  }, [camera, gl, projects, onSelect]);
 
   useFrame((_state, delta) => {
-    if (!planetRef.current) return;
-    if (!paused && !draggingRef.current) planetRef.current.rotation.y += delta * 0.075;
-    planetRef.current.rotation.x = THREE.MathUtils.lerp(planetRef.current.rotation.x, tiltRef.current, 0.06);
+    if (!globeRef.current) return;
+    if (pointersRef.current.size === 0 && selectedRef.current < 0 && !paused) {
+      yawRef.current += velocityRef.current;
+      velocityRef.current *= Math.pow(0.02, delta);
+      if (!hoverRef.current && performance.now() - lastTouchRef.current > 1500) yawRef.current += delta * 0.12;
+    }
+    globeRef.current.rotation.set(pitchRef.current, yawRef.current, 0);
+    const targetZ = fitRef.current * zoomRef.current;
+    camera.position.z += (targetZ - camera.position.z) * Math.min(delta * 8, 1);
+    panelsRef.current.forEach((panel) => {
+      (panel.material as THREE.ShaderMaterial).uniforms.time.value += delta;
+    });
   });
 
-  const startDrag = (event: ThreeEvent<PointerEvent>) => {
-    draggingRef.current = true;
-    previousPointer.current = { x: event.clientX, y: event.clientY };
-    document.body.style.cursor = 'grabbing';
-    (event.target as Element).setPointerCapture?.(event.pointerId);
-  };
+  const earth = useMemo(() => earthMaterial(), []);
+  const atmosphere = useMemo(() => atmosphereMaterial(), []);
 
-  const drag = (event: ThreeEvent<PointerEvent>) => {
-    if (!draggingRef.current || !planetRef.current) return;
-    const dx = event.clientX - previousPointer.current.x;
-    const dy = event.clientY - previousPointer.current.y;
-    planetRef.current.rotation.y += dx * 0.008;
-    tiltRef.current = THREE.MathUtils.clamp(tiltRef.current + dy * 0.006, -0.55, 0.55);
-    previousPointer.current = { x: event.clientX, y: event.clientY };
-  };
-
-  const endDrag = (event: ThreeEvent<PointerEvent>) => {
-    draggingRef.current = false;
-    document.body.style.cursor = 'grab';
-    (event.target as Element).releasePointerCapture?.(event.pointerId);
-  };
+  useEffect(() => () => {
+    earth.dispose();
+    atmosphere.dispose();
+  }, [earth, atmosphere]);
 
   return (
     <>
-      <ambientLight intensity={0.34} />
-      <directionalLight position={[5, 4, 7]} intensity={3.2} color="#fff1e6" />
-      <pointLight position={[-4, -2, 3]} intensity={22} distance={12} color="#ff6b35" />
-      <group
-        ref={planetRef}
-        onPointerDown={startDrag}
-        onPointerMove={drag}
-        onPointerUp={endDrag}
-        onPointerLeave={endDrag}
-      >
-        <mesh>
-          {planetTexture ? <sphereGeometry args={[3, 64, 64]} /> : <sphereGeometry args={[3, 48, 48]} />}
-          {planetTexture ? (
-            <meshStandardMaterial map={planetTexture} roughness={0.38} metalness={0.82} color="#4a4a4a" />
-          ) : (
-            <meshStandardMaterial color="#242424" roughness={0.38} metalness={0.82} />
-          )}
+      <group ref={worldRef}>
+        <group ref={globeRef}>
+          <mesh userData={{ earth: true }} material={earth}>
+            <sphereGeometry args={[1, 128, 96]} />
+          </mesh>
+          <mesh scale={1.018}>
+            <sphereGeometry args={[1, 96, 72]} />
+            <meshBasicMaterial color="#FF6B35" transparent opacity={0.28} side={THREE.BackSide} blending={THREE.AdditiveBlending} depthWrite={false} />
+          </mesh>
+          {panels.map((panel, index) => (
+            <mesh
+              key={panel.id}
+              geometry={panel.geometry}
+              material={panel.material}
+              userData={{ index }}
+              ref={(mesh) => { if (mesh) panelsRef.current[index] = mesh; }}
+            />
+          ))}
+        </group>
+        <mesh material={atmosphere} scale={1.18}>
+          <sphereGeometry args={[1, 64, 64]} />
         </mesh>
-        <mesh scale={1.045}>
-          <sphereGeometry args={[3, 48, 48]} />
-          <meshBasicMaterial color="#FF6B35" transparent opacity={0.055} side={THREE.BackSide} blending={THREE.AdditiveBlending} />
-        </mesh>
-        {projects.slice(0, 5).map((project, index) => (
-          <ProjectCard
-            key={project.id}
-            project={project}
-            position={cardPositions[index]}
-            index={index}
-            onSelect={onSelect}
-          />
-        ))}
       </group>
-      <mesh rotation={[Math.PI / 2.7, 0.18, 0]}>
-        <torusGeometry args={[4.15, 0.018, 8, 180]} />
-        <meshBasicMaterial color="#FF6B35" transparent opacity={0.58} />
-      </mesh>
-      <mesh rotation={[Math.PI / 2.15, -0.32, 0]}>
-        <torusGeometry args={[4.55, 0.012, 8, 180]} />
-        <meshBasicMaterial color="#FFF1E6" transparent opacity={0.22} />
-      </mesh>
-      <Sparkles count={120} scale={[11, 7, 11]} size={1.45} speed={0.18} color="#FFF1E6" opacity={0.7} />
-      <Sparkles count={45} scale={[8, 6, 8]} size={2.4} speed={0.12} color="#FF6B35" opacity={0.48} />
     </>
   );
 }
 
-function hasWebGL() {
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
-  } catch {
-    return false;
-  }
-}
-
 export function ProjectPlanet(props: ProjectPlanetProps) {
-  const [webGLAvailable] = useState(hasWebGL);
-
-  if (!webGLAvailable) {
-    return (
-      <div className="planet-fallback" role="img" aria-label="Project universe preview">
-        <div className="fallback-planet">
-          {props.projects.map((project, index) => (
-            <button key={project.id} onClick={() => props.onSelect(project)} style={{ '--orbit-index': index } as React.CSSProperties}>
-              {project.name}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="planet-stage" aria-label="Interactive 3D project planet">
+    <div className="planet-stage" aria-label="Interactive 3D project globe">
       <Canvas
-        camera={{ position: [0, 0.35, 9], fov: 38 }}
-        dpr={[1, 1.5]}
+        camera={{ position: [0, 0, 3.55], fov: 40, near: 0.1, far: 100 }}
+        dpr={[1, 2]}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        onCreated={({ gl, scene }) => {
+          gl.setClearColor(0x202020, 0);
+          scene.fog = null;
+        }}
       >
-        <PlanetScene {...props} />
+        <ProjectGlobeScene {...props} />
       </Canvas>
-      <div className="planet-instruction"><span className="instruction-orb" /> Drag to explore</div>
+      {/* <div className="planet-instruction"><span className="instruction-orb" /> Drag to explore</div> */}
     </div>
   );
 }
