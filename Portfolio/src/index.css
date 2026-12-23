@@ -615,9 +615,7 @@ h2 span,
     position: relative;
     min-height: 920px;
     overflow: hidden;
-    background:
-        radial-gradient(circle at 50% 58%, rgba(255,107,53,.09), transparent 24%),
-        radial-gradient(circle at 50% 58%, #262626 0, #171717 44%, #171717 100%);
+    background: #202020;
 }
 
 .universe-section:before {
@@ -659,7 +657,7 @@ h2 span,
     bottom: auto;
     transform: translateY(-50%);
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y;
 }
 
 .planet-stage canvas {
@@ -728,6 +726,71 @@ h2 span,
     color: #ff6b35;
     font: 700 11px 'DM Mono', monospace;
     letter-spacing: .12em;
+}
+
+.globe-zoom {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    z-index: 4;
+    display: flex;
+    gap: 6px;
+}
+
+.globe-zoom button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid #FF6B35;
+    border-radius: 8px;
+    background: #202020;
+    color: #fff;
+}
+
+.globe-zoom button:hover,
+.globe-zoom button:focus-visible {
+    border-color: #FF6B35;
+    box-shadow: 0 0 14px rgba(255,107,53,.55);
+    outline: 0;
+}
+
+.globe-project-nav {
+    position: absolute;
+    z-index: 4;
+    left: 50%;
+    bottom: 8px;
+    width: min(92%, 480px);
+    transform: translateX(-50%);
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    justify-content: safe center;
+    padding: 6px 2px;
+    scrollbar-width: none;
+}
+
+.globe-project-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.globe-project-nav button {
+    flex: 0 0 auto;
+    border: 1px solid #FF6B35;
+    border-radius: 8px;
+    background: #202020;
+    color: #fff;
+    padding: 6px 11px;
+    font: 11px 'DM Mono', monospace;
+}
+
+.globe-project-nav button:hover,
+.globe-project-nav button:focus-visible {
+    border-color: #FF6B35;
+    box-shadow: 0 0 14px rgba(255,107,53,.55);
+    outline: 0;
+}
+
+.globe-zoom-state {
+    display: none;
 }
 
 .planet-fallback {
